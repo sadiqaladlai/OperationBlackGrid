@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PHASE 06 – ELECTRICITY BOARD HACK</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #000d00; --surface: #020d02; --border: #0a2a0a; --dim: #0d3a0d;
+  --text: #00ff41; --muted: #1a6b1a; --accent: #00ff41;
+  --wrong: #ff3355; --correct: #00ff41; --glow: rgba(0,255,170,0.15);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#000800; color:var(--text); font-family:'Share Tech Mono',monospace; overflow:hidden; height:100vh; width:100vw; }
+
+.page { position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:flex-start; overflow-y:auto; overflow-x:hidden; padding:40px 16px; background:var(--bg); }
+.page.active { display:flex; }
+.page::before { content:''; position:fixed; inset:0; background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.13) 2px,rgba(0,0,0,0.13) 4px); pointer-events:none; z-index:100; }
+.page::after { content:''; position:fixed; inset:0; background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,0.75) 100%); pointer-events:none; z-index:99; }
+
+/* ── MISSION TIMER ── */
+#missionTimer {
+  display:none;
+  position:fixed; top:0; left:0; right:0; z-index:1000;
+  padding:10px 24px;
+  background:rgba(0,8,0,0.92);
+  border-bottom:1px solid #0a2a0a;
+  align-items:center; justify-content:space-between;
+  backdrop-filter:blur(4px);
+}
+#missionTimer.visible { display:flex; }
+#missionTimer.danger { border-bottom-color:#ff3355; background:rgba(20,0,0,0.95); }
+#missionTimer.danger #timerDisplay { color:#ff3355; animation:timerPulse .5s ease-in-out infinite; }
+#missionTimer.critical { border-bottom-color:#ff3355; background:rgba(30,0,0,0.97); }
+#missionTimer.critical #timerDisplay { color:#ff3355; animation:timerPulse .25s ease-in-out infinite; }
+
+.timer-left { display:flex; align-items:center; gap:14px; }
+.timer-tag { font-size:.46rem; letter-spacing:.45em; color:#061806; text-transform:uppercase; }
+.timer-tag.danger-tag { color:rgba(255,51,85,0.5); }
+#timerDisplay {
+  font-family:'Bebas Neue',sans-serif;
+  font-size:1.5rem; letter-spacing:.2em; color:#00ff41;
+  text-shadow:0 0 16px rgba(0,255,65,.4);
+  transition:color .3s;
+  min-width:90px;
+}
+.timer-bar-wrap { flex:1; margin:0 20px; height:3px; background:#010d01; border:1px solid #0a2a0a; overflow:hidden; }
+#timerBar { height:100%; background:#00ff41; width:100%; transition:width .5s linear, background .5s; }
+#timerBar.danger { background:#ff9900; }
+#timerBar.critical { background:#ff3355; }
+.timer-right { font-size:.46rem; letter-spacing:.3em; color:#061806; text-transform:uppercase; }
+.timer-right.danger-text { color:rgba(255,51,85,0.5); }
+
+@keyframes timerPulse { 0%,100%{opacity:1;text-shadow:0 0 16px rgba(255,51,85,.6)} 50%{opacity:.6;text-shadow:0 0 30px rgba(255,51,85,1)} }
+
+/* ── EXPIRED SCREEN ── */
+#expiredScreen {
+  display:none; position:fixed; inset:0; background:#000; z-index:2000;
+  flex-direction:column; align-items:center; justify-content:center; gap:18px;
+}
+#expiredScreen.show { display:flex; animation:expiredIn .6s ease; }
+.exp-tag { font-size:.52rem; letter-spacing:.55em; color:#330000; text-transform:uppercase; }
+.exp-title { font-family:'Bebas Neue',sans-serif; font-size:clamp(3rem,10vw,6rem); letter-spacing:.3em; color:#ff3355; text-align:center; text-shadow:0 0 60px rgba(255,51,85,.5); animation:expFlicker 1.5s infinite; }
+.exp-sub { font-size:.62rem; letter-spacing:.3em; color:#660011; line-height:2; text-align:center; }
+.exp-btn { margin-top:20px; background:none; border:1px solid #330000; color:#660011; font-family:'Share Tech Mono',monospace; font-size:.65rem; letter-spacing:.4em; padding:14px 32px; cursor:pointer; text-transform:uppercase; transition:all .3s; }
+.exp-btn:hover { border-color:#ff3355; color:#ff3355; }
+@keyframes expiredIn { from{opacity:0;transform:scale(1.04)} to{opacity:1;transform:scale(1)} }
+@keyframes expFlicker { 0%,100%{opacity:1} 45%{opacity:1} 47%{opacity:.4} 49%{opacity:1} 85%{opacity:1} 87%{opacity:.6} 89%{opacity:1} }
+
+/* ── Landing ── */
+#landingScreen { position:fixed; inset:0; background:#000d00; z-index:300; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; }
+.brief-classification { font-size:.55rem; letter-spacing:.5em; color:#061806; text-transform:uppercase; }
+.brief-logo { font-family:'Bebas Neue',sans-serif; font-size:clamp(2.5rem,8vw,5rem); letter-spacing:.5em; color:#00ff41; text-align:center; line-height:1.1; text-shadow:0 0 40px rgba(0,255,65,0.25); animation:flicker 6s infinite; }
+.brief-btn { margin-top:18px; background:none; border:1px solid #0a3a0a; color:#0a3a0a; font-family:'Share Tech Mono',monospace; font-size:.7rem; letter-spacing:.4em; padding:14px 36px; cursor:pointer; text-transform:uppercase; transition:all .3s; animation:blink-btn 2.2s infinite; }
+.brief-btn:hover { border-color:#00ff41; color:#00ff41; animation:none; }
+@keyframes blink-btn { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+/* ── Typewriter ── */
+#typewriterBox { display:none; position:fixed; inset:0; background:#000d00; z-index:300; flex-direction:column; align-items:center; justify-content:center; padding:48px 40px; }
+#typewriterBox.active { display:flex; }
+.tw-label { font-size:.55rem; letter-spacing:.5em; color:#061806; margin-bottom:28px; text-transform:uppercase; }
+#twText { font-size:clamp(.82rem,2.2vw,1rem); color:#00cc33; line-height:2.1; letter-spacing:.07em; max-width:580px; text-align:center; min-height:160px; }
+.tw-cursor { display:inline-block; width:9px; height:1em; background:#00ff41; margin-left:2px; vertical-align:text-bottom; animation:blink-btn .65s infinite; }
+.audio-waves-tw { display:flex; gap:4px; align-items:flex-end; height:18px; margin-top:28px; }
+.wave-tw { width:3px; background:#061806; border-radius:2px; height:4px; transition:background .3s; }
+.wave-tw.playing { background:#555570; animation:waveAnim .5s ease-in-out infinite alternate; }
+.wave-tw:nth-child(1){height:6px} .wave-tw:nth-child(2){height:12px} .wave-tw:nth-child(3){height:18px} .wave-tw:nth-child(4){height:10px} .wave-tw:nth-child(5){height:6px}
+#skipBtn { margin-top:24px; background:none; border:none; color:#061806; font-family:'Share Tech Mono',monospace; font-size:.58rem; letter-spacing:.35em; cursor:pointer; transition:color .2s; }
+#skipBtn:hover { color:#1e6b1e; }
+@keyframes waveAnim { from{transform:scaleY(.25);opacity:.4} to{transform:scaleY(1);opacity:1} }
+
+/* ── Step 1 ── */
+#step1 { background:var(--bg); padding-top:70px; }
+.phase-header { text-align:center; margin-bottom:30px; }
+.phase-tag-small { font-size:.55rem; letter-spacing:.5em; color:#061806; margin-bottom:12px; text-transform:uppercase; }
+.title { font-family:'Bebas Neue',sans-serif; font-size:clamp(2rem,6vw,3.2rem); letter-spacing:.3em; color:var(--accent); text-shadow:0 0 30px rgba(0,255,65,.35); animation:flicker 8s infinite; }
+.subtitle { font-size:.58rem; letter-spacing:.4em; color:var(--muted); margin-top:8px; }
+.hint-bar { background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--muted); padding:12px 16px; margin-bottom:24px; font-size:.68rem; color:var(--muted); letter-spacing:.07em; line-height:1.8; max-width:680px; width:100%; }
+.hint-bar span { color:var(--text); }
+.meta { display:flex; justify-content:space-between; margin-bottom:14px; font-size:.58rem; color:var(--muted); letter-spacing:.2em; align-items:center; max-width:680px; width:100%; }
+.attempts-dots { display:flex; gap:5px; align-items:center; }
+.dot { width:5px; height:5px; border-radius:50%; background:var(--dim); transition:all .2s; }
+.dot.used { background:var(--wrong); box-shadow:0 0 4px var(--wrong); }
+.phrases-grid { display:flex; flex-direction:column; gap:6px; max-width:680px; width:100%; }
+.phrase { display:flex; align-items:center; gap:14px; padding:13px 18px; background:var(--surface); border:1px solid var(--border); cursor:pointer; transition:all .15s ease; position:relative; overflow:hidden; user-select:none; }
+.phrase::before { content:''; position:absolute; left:0;top:0;bottom:0; width:0; background:var(--glow); transition:width .3s; }
+.phrase:hover { border-color:var(--dim); background:#011001; }
+.phrase:hover::before { width:100%; }
+.phrase:hover .phrase-text { color:var(--accent); }
+.phrase:hover .phrase-indicator { background:var(--correct); box-shadow:0 0 8px var(--correct); }
+.phrase-num { font-size:.58rem; color:var(--muted); min-width:22px; letter-spacing:.1em; }
+.phrase-text { font-size:.82rem; letter-spacing:.14em; color:var(--text); flex:1; transition:color .15s; }
+.phrase-indicator { width:6px; height:6px; border-radius:50%; background:var(--dim); transition:all .2s; flex-shrink:0; }
+.phrase.wrong { border-color:var(--wrong); background:rgba(255,51,85,.04); animation:shake .4s ease; pointer-events:none; }
+.phrase.wrong .phrase-text { color:var(--wrong); opacity:.7; }
+.phrase.wrong .phrase-indicator { background:var(--wrong); }
+.phrase.dimmed { opacity:.18; pointer-events:none; filter:blur(.4px); }
+.phrase.correct { border-color:var(--correct); background:rgba(0,255,65,.04); pointer-events:none; }
+.phrase.correct .phrase-text { color:var(--correct); }
+.phrase.correct .phrase-indicator { background:var(--correct); box-shadow:0 0 12px var(--correct); }
+.result-box { display:none; text-align:center; margin-top:24px; padding:22px; border:1px solid var(--border); background:var(--surface); max-width:680px; width:100%; }
+.result-box.show { display:block; animation:fadeIn .5s ease; }
+.result-title { font-family:'Bebas Neue',sans-serif; font-size:2rem; letter-spacing:.3em; margin-bottom:8px; color:var(--wrong); }
+.result-msg { font-size:.68rem; color:var(--muted); letter-spacing:.1em; line-height:1.9; margin-bottom:20px; }
+.btn-reset { background:none; border:1px solid var(--dim); color:var(--muted); font-family:'Share Tech Mono',monospace; font-size:.62rem; letter-spacing:.3em; padding:10px 24px; cursor:pointer; text-transform:uppercase; transition:all .2s; }
+.btn-reset:hover { border-color:var(--text); color:var(--accent); }
+
+/* ── Transition ── */
+#transition { display:none; position:fixed; inset:0; background:#000800; z-index:500; flex-direction:column; align-items:center; justify-content:center; gap:20px; }
+#transition.active { display:flex; }
+.trans-text { font-family:'Bebas Neue',sans-serif; font-size:clamp(1.5rem,5vw,3rem); letter-spacing:.5em; color:#00ff41; text-align:center; animation:flicker 2s infinite; opacity:0; transition:opacity .6s; }
+.trans-text.show { opacity:1; }
+.trans-sub { font-size:.6rem; letter-spacing:.5em; color:#0a2a0a; text-transform:uppercase; }
+
+/* ── Step 2 — Dark Room ── */
+#step2 { display:none; position:fixed; inset:0; background:#000d00; overflow:hidden; padding:0; justify-content:center; align-items:center; cursor:crosshair; }
+#step2.active { display:flex; }
+#revealCanvas { position:absolute; inset:0; pointer-events:none; z-index:2; }
+#torch { position:absolute; pointer-events:none; z-index:2; width:220px; height:220px; border-radius:50%; transform:translate(-50%,-50%); background:radial-gradient(circle,rgba(0,255,65,0.08) 0%,rgba(0,200,50,0.05) 25%,rgba(0,150,40,0.03) 55%,transparent 75%); box-shadow:0 0 0 100vmax rgba(0,0,0,0.97),0 0 40px 12px rgba(0,255,65,0.06) inset; filter:blur(1px); }
+#torchInner { position:absolute; pointer-events:none; z-index:3; width:70px; height:70px; border-radius:50%; transform:translate(-50%,-50%); background:radial-gradient(circle,rgba(0,255,65,0.05) 0%,transparent 100%); }
+#coordDisplay { position:absolute; top:52px; left:32px; font-size:.55rem; letter-spacing:.3em; color:rgba(0,220,55,0.3); z-index:4; pointer-events:none; }
+#tacLabel { position:absolute; bottom:28px; left:32px; font-size:.52rem; letter-spacing:.45em; color:rgba(0,200,50,0.35); z-index:4; text-transform:uppercase; pointer-events:none; }
+#tacLabel2 { position:absolute; bottom:28px; right:32px; font-size:.52rem; letter-spacing:.3em; color:rgba(0,200,50,0.35); z-index:4; text-transform:uppercase; pointer-events:none; }
+#authBar { position:absolute; bottom:0; left:0; right:0; transform:none; z-index:10; display:flex; gap:8px; align-items:center; background:rgba(0,13,0,0.95); border-top:1px solid #0a2a0a; padding:10px 14px; flex-wrap:wrap; pointer-events:all; }
+.auth-input2 { flex:1; min-width:0; width:auto; }
+.auth-msg2 { width:100%; min-width:0; font-size:.52rem; }
+.auth-label2 { font-size:.58rem; letter-spacing:.3em; color:#1a6b1a; }
+.auth-input2 { background:#000; border:1px solid #0a3a0a; color:#00ff41; font-family:'Share Tech Mono',monospace; font-size:16px; letter-spacing:6px; padding:8px 14px; width:160px; outline:none; transition:border-color .2s; text-transform:uppercase; }
+.auth-input2:focus { border-color:#00ff41; box-shadow:0 0 8px rgba(0,255,65,.3); }
+.auth-btn2 { background:transparent; border:1px solid #1a6b1a; color:#1a6b1a; font-family:'Share Tech Mono',monospace; font-size:.6rem; letter-spacing:.3em; padding:10px 18px; cursor:pointer; transition:all .2s; text-transform:uppercase; }
+.auth-btn2:hover { background:#00ff41; color:#000; border-color:#00ff41; }
+.auth-msg2 { font-size:.58rem; letter-spacing:.2em; min-width:200px; }
+.auth-msg2.error { color:#ff3355; }
+.auth-msg2.success { color:#00ff41; }
+#compass { position:absolute; bottom:60px; right:50px; z-index:4; opacity:.12; pointer-events:none; }
+
+@keyframes flicker { 0%,100%{opacity:1} 92%{opacity:1} 93%{opacity:.82} 94%{opacity:1} 96%{opacity:.88} 97%{opacity:1} }
+@keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)} }
+@keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+</style>
+</head>
+<body>
+
+<!-- ═══ MISSION TIMER ═══ -->
+<div id="missionTimer">
+  <div class="timer-left">
+    <div class="timer-tag" id="timerTag">▸ MISSION TIME REMAINING</div>
+    <div id="timerDisplay">5:00</div>
+  </div>
+  <div class="timer-bar-wrap">
+    <div id="timerBar"></div>
+  </div>
+  <div class="timer-right" id="timerRight">PHASE 06 · ACTIVE</div>
+</div>
+
+<!-- ═══ EXPIRED SCREEN ═══ -->
+<div id="expiredScreen">
+  <div class="exp-tag">MISSION FAILURE · PHASE 06</div>
+  <div class="exp-title">TIME EXPIRED</div>
+  <div class="exp-sub">The electricity board detected the intrusion.<br>All access codes have been rotated.<br>The grid remains online.</div>
+  <button class="exp-btn" onclick="restartMission()">[ REINITIALIZE MISSION ]</button>
+</div>
+
+<!-- ═══ LANDING ═══ -->
+<div id="landingScreen">
+  <div class="brief-classification">CLASSIFIED · EYES ONLY · LEVEL 5</div>
+  <div class="brief-logo">OPERATION<br>BLACK GRID</div>
+  <div class="brief-classification">PHASE 06 · ELECTRICITY BOARD INFILTRATION</div>
+  <button class="brief-btn" id="startBriefingBtn">▸ RECEIVE MISSION BRIEFING</button>
+</div>
+
+<!-- ═══ TYPEWRITER ═══ -->
+<div id="typewriterBox">
+  <div class="tw-label">▸ INCOMING ENCRYPTED TRANSMISSION</div>
+  <div id="twText"><span class="tw-cursor"></span></div>
+  <div class="audio-waves-tw" id="twWaves">
+    <div class="wave-tw"></div><div class="wave-tw"></div><div class="wave-tw"></div>
+    <div class="wave-tw"></div><div class="wave-tw"></div>
+  </div>
+  <button id="skipBtn">[ SKIP BRIEFING ]</button>
+</div>
+
+<!-- ═══ STEP 1 ═══ -->
+<div class="page" id="step1">
+  <div class="phase-header">
+    <div class="phase-tag-small">PHASE 06 · ELECTRICITY BOARD INFILTRATION</div>
+    <div class="title">CIPHER SELECTION</div>
+    <div class="subtitle">authorization protocol · electricity board access</div>
+  </div>
+  <div class="hint-bar">
+    ▸ DIRECTIVE: Identify the code that exists in <span>total darkness</span>.<br>
+    ▸ The correct phrase <span>repeats itself</span> — and it is something you <span>play</span>, not speak.<br>
+    ▸ Three incorrect attempts will trigger <span>terminal lockout</span>.
+  </div>
+  <div class="meta">
+    <span>ENTRIES: 10 · SELECT ONE</span>
+    <div class="attempts-dots">
+      <span style="margin-right:6px">LIVES:</span>
+      <div class="dot" id="d1"></div><div class="dot" id="d2"></div><div class="dot" id="d3"></div>
+    </div>
+  </div>
+  <div class="phrases-grid" id="phrasesGrid"></div>
+  <div class="result-box" id="resultBox">
+    <div class="result-title">TERMINAL LOCKOUT</div>
+    <div class="result-msg">Maximum attempts exceeded.<br>The correct code was the one that <span style="color:var(--text)">repeats in darkness</span>.<br>Reinitialize and try again.</div>
+    <button class="btn-reset" onclick="resetCipher()">[ REINITIALIZE TERMINAL ]</button>
+  </div>
+</div>
+
+<!-- ═══ TRANSITION ═══ -->
+<div id="transition">
+  <div class="trans-sub">ACCESS GRANTED · PROCEEDING TO DARK ROOM</div>
+  <div class="trans-text" id="transText">ENTERING THE DARK</div>
+  <div class="trans-sub" style="opacity:0;transition:opacity 1s" id="transSub2">FIND WHAT CANNOT BE SEEN</div>
+</div>
+
+<!-- ═══ STEP 2 — DARK ROOM ═══ -->
+<div id="step2">
+  <canvas id="revealCanvas"></canvas>
+  <div id="torch"></div>
+  <div id="torchInner"></div>
+  <div id="coordDisplay">GRID · 00,00</div>
+  <div id="tacLabel">OPERATION BLACK GRID · PHASE 06 · EYES ONLY</div>
+  <div id="tacLabel2">ELECTRICITY BOARD · DO NOT TRANSMIT</div>
+  <div id="authBar">
+    <div class="auth-label2">▌ CODE:</div>
+    <input class="auth-input2" type="text" id="authInput2" maxlength="6" placeholder="_ _ _ _ _ _" />
+    <button class="auth-btn2" id="submitBtn2">SUBMIT</button>
+    <div class="auth-msg2" id="authMsg2"></div>
+  </div>
+  <svg id="compass" width="60" height="60" viewBox="0 0 60 60" fill="none">
+    <circle cx="30" cy="30" r="28" stroke="#00ff41" stroke-width="0.8"/>
+    <circle cx="30" cy="30" r="22" stroke="#00ff41" stroke-width="0.4"/>
+    <line x1="30" y1="4" x2="30" y2="56" stroke="#00ff41" stroke-width="0.4"/>
+    <line x1="4" y1="30" x2="56" y2="30" stroke="#00ff41" stroke-width="0.4"/>
+    <polygon points="30,6 27,30 30,26 33,30" fill="#00ff41"/>
+    <polygon points="30,54 27,30 30,34 33,30" fill="#005510"/>
+    <text x="30" y="3" text-anchor="middle" fill="#00ff41" font-size="5" font-family="monospace">N</text>
+    <text x="30" y="59" text-anchor="middle" fill="#00ff41" font-size="5" font-family="monospace">S</text>
+    <text x="2" y="32" text-anchor="middle" fill="#00ff41" font-size="5" font-family="monospace">W</text>
+    <text x="58" y="32" text-anchor="middle" fill="#00ff41" font-size="5" font-family="monospace">E</text>
+  </svg>
+</div>
+
+<script>
+try { if (window.top !== window.self) window.top.location.href = window.location.href; } catch(e) {}
+/* ════════════════════════════════════════
+   WEB AUDIO — TENSE COUNTDOWN HEARTBEAT
+   Procedurally generated: no external files
+════════════════════════════════════════ */
+let audioCtx = null;
+let tickInterval = null;
+let heartbeatInterval = null;
+let droneOsc = null, droneGain = null;
+let isAudioStarted = false;
+let missionFailed = false;
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playTick(pitch = 880, vol = 0.18, duration = 0.04) {
+  try {
+    const ac = getAudioCtx();
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(pitch, ac.currentTime);
+    gain.gain.setValueAtTime(vol, ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + duration);
+    osc.start(ac.currentTime);
+    osc.stop(ac.currentTime + duration);
+  } catch(e){}
+}
+
+function playBeep(freq, vol, dur, type='sine') {
+  try {
+    const ac = getAudioCtx();
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ac.currentTime);
+    gain.gain.setValueAtTime(vol, ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+    osc.start(ac.currentTime);
+    osc.stop(ac.currentTime + dur);
+  } catch(e){}
+}
+
+function startDrone() {}
+function setDroneFreq() {}
+function stopDrone() { droneOsc = null; droneGain = null; }
+
+// Heartbeat: two quick beats like a real heart
+function playHeartbeat(intensity = 1) {
+  const vol = Math.min(0.35, 0.12 * intensity);
+  const pitch = 80 + intensity * 20;
+  playBeep(pitch, vol, 0.08, 'sine');
+  setTimeout(() => playBeep(pitch * 1.15, vol * 0.7, 0.06, 'sine'), 140);
+}
+
+function startCountdownSound(secondsLeft) {
+  stopCountdownSound();
+  if (missionFailed) return;
+
+  const TOTAL = 300;
+  const pct = secondsLeft / TOTAL;
+
+  // Drone — low ominous tone, rises as time runs out
+  if (!droneOsc) {
+    startDrone(40 + (1 - pct) * 40, 0.03 + (1 - pct) * 0.05);
+  }
+
+  // Heartbeat rate scales with urgency
+  let bpm, intensity;
+  if (secondsLeft > 180) {
+    bpm = 52; intensity = 1;
+  } else if (secondsLeft > 90) {
+    bpm = 72; intensity = 1.5;
+  } else if (secondsLeft > 30) {
+    bpm = 100; intensity = 2.2;
+  } else {
+    bpm = 140; intensity = 3.5;
+  }
+
+  const interval = Math.round((60 / bpm) * 1000);
+  heartbeatInterval = setInterval(() => {
+    if (!missionFailed) playHeartbeat(intensity);
+  }, interval);
+
+  // Tick on every second (subtle)
+  tickInterval = setInterval(() => {
+    if (!missionFailed) {
+      const secsNow = timerSecondsLeft;
+      const tickVol = secsNow <= 10 ? 0.75 : secsNow <= 30 ? 0.6 : secsNow <= 60 ? 0.5 : 0.32;
+      const tickPitch = secsNow <= 10 ? 1200 : secsNow <= 30 ? 1000 : 880;
+      playTick(tickPitch, tickVol, 0.07);
+    }
+  }, 1000);
+}
+
+function stopCountdownSound() {
+  if (heartbeatInterval) { clearInterval(heartbeatInterval); heartbeatInterval = null; }
+  if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
+}
+
+function playExplosion() {
+  // Dramatic failure sound — low boom + alarm
+  try {
+    const ac = getAudioCtx();
+    const buf = ac.createBuffer(1, ac.sampleRate * 1.5, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ac.sampleRate * 0.3));
+    }
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const gain = ac.createGain();
+    gain.gain.value = 0.6;
+    src.connect(gain); gain.connect(ac.destination);
+    src.start();
+
+    // Alarm sweeps
+    [0, 0.3, 0.6, 0.9, 1.2].forEach((t, i) => {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(400, ac.currentTime + t);
+      o.frequency.linearRampToValueAtTime(800, ac.currentTime + t + 0.15);
+      g.gain.setValueAtTime(0.25, ac.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + t + 0.28);
+      o.connect(g); g.connect(ac.destination);
+      o.start(ac.currentTime + t);
+      o.stop(ac.currentTime + t + 0.3);
+    });
+  } catch(e){}
+}
+
+function playSuccess() {
+  // Victory arpeggio
+  [523, 659, 784, 1047].forEach((f, i) => {
+    setTimeout(() => playBeep(f, 0.2, 0.25, 'sine'), i * 120);
+  });
+}
+
+/* ════════════════════════════════════════
+   MISSION TIMER
+════════════════════════════════════════ */
+const MISSION_DURATION = 300; // 5 minutes
+let timerSecondsLeft = MISSION_DURATION;
+let timerInterval = null;
+let timerStarted = false;
+
+function startMissionTimer() {
+  if (timerStarted) return;
+  timerStarted = true;
+  timerSecondsLeft = MISSION_DURATION;
+  document.getElementById('missionTimer').classList.add('visible');
+  updateTimerDisplay();
+  startCountdownSound(timerSecondsLeft);
+
+  timerInterval = setInterval(() => {
+    if (missionFailed) return;
+    timerSecondsLeft--;
+    updateTimerDisplay();
+    updateTimerSound();
+
+    if (timerSecondsLeft <= 0) {
+      clearInterval(timerInterval);
+      triggerMissionFailed();
+    }
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(timerSecondsLeft / 60);
+  const s = timerSecondsLeft % 60;
+  document.getElementById('timerDisplay').textContent = m + ':' + String(s).padStart(2,'0');
+
+  const pct = (timerSecondsLeft / MISSION_DURATION) * 100;
+  const bar = document.getElementById('timerBar');
+  bar.style.width = pct + '%';
+
+  const timer = document.getElementById('missionTimer');
+  const tag = document.getElementById('timerTag');
+  const right = document.getElementById('timerRight');
+
+  if (timerSecondsLeft <= 30) {
+    timer.className = 'visible critical';
+    bar.className = 'critical';
+    tag.className = 'timer-tag danger-tag';
+    tag.textContent = '▸ CRITICAL — ABORT IMMINENT';
+    right.className = 'timer-right danger-text';
+    right.textContent = 'DETECTION IMMINENT';
+  } else if (timerSecondsLeft <= 90) {
+    timer.className = 'visible danger';
+    bar.className = 'danger';
+    tag.className = 'timer-tag danger-tag';
+    tag.textContent = '▸ WARNING — TIME CRITICAL';
+    right.className = 'timer-right danger-text';
+    right.textContent = 'EXPOSURE RISK HIGH';
+  } else {
+    timer.className = 'visible';
+    bar.className = '';
+    tag.className = 'timer-tag';
+    tag.textContent = '▸ MISSION TIME REMAINING';
+    right.className = 'timer-right';
+    right.textContent = 'PHASE 06 · ACTIVE';
+  }
+}
+
+function updateTimerSound() {
+  const pct = timerSecondsLeft / MISSION_DURATION;
+  // Update drone urgency
+  if (droneOsc || droneGain) {
+    setDroneFreq(40 + (1 - pct) * 60, 0.03 + (1 - pct) * 0.07);
+  }
+
+  // Re-sync heartbeat rate at key thresholds
+  if (timerSecondsLeft === 180 || timerSecondsLeft === 90 || timerSecondsLeft === 30) {
+    stopCountdownSound();
+    startCountdownSound(timerSecondsLeft);
+  }
+}
+
+function triggerMissionFailed() {
+  missionFailed = true;
+  stopCountdownSound();
+  stopDrone();
+  synth.cancel();
+  playExplosion();
+  document.getElementById('missionTimer').style.display = 'none';
+  document.getElementById('expiredScreen').classList.add('show');
+}
+
+function restartMission() {
+  location.reload();
+}
+
+function stopTimer() {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  stopCountdownSound();
+  stopDrone();
+}
+
+/* ════════════════════════════════════════
+   SPEECH
+════════════════════════════════════════ */
+const briefingScript = [
+  "Agent.",
+  "You have reached the electricity board.",
+  "This is the heart of the grid. Take it down and the entire region goes dark.",
+  "But first — you need to get inside.",
+  "You are looking at ten access codes. Only one will open the door.",
+  "Find the code that lives entirely in darkness... and says so twice.",
+  "It is not a warning. It is not a signal. It is something you play.",
+  "Three attempts. Do not waste them.",
+  "The clock is running."
+];
+
+const synth = window.speechSynthesis;
+let voices = [];
+const loadVoices = () => { voices = synth.getVoices(); };
+if (synth.onvoiceschanged !== undefined) synth.onvoiceschanged = loadVoices;
+loadVoices();
+
+function getBestVoice() {
+  const preferred = ['Google UK English Male','Daniel','Fred','Alex','Arthur'];
+  for (const n of preferred) { const v = voices.find(v => v.name.includes(n)); if (v) return v; }
+  return voices.find(v => v.lang === 'en-GB') || voices.find(v => v.lang.startsWith('en')) || voices[0];
+}
+function speak(text, onEnd) {
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate=0.8; u.pitch=0.7; u.volume=1;
+  const v=getBestVoice(); if(v) u.voice=v;
+  u.onstart=()=>setWaves(true);
+  u.onend=()=>{ setWaves(false); if(onEnd) onEnd(); };
+  u.onerror=()=>{ setWaves(false); if(onEnd) onEnd(); };
+  synth.speak(u);
+}
+function setWaves(on) {
+  document.querySelectorAll('#twWaves .wave-tw').forEach(w => on ? w.classList.add('playing') : w.classList.remove('playing'));
+}
+
+/* ════════════════════════════════════════
+   LANDING + TYPEWRITER
+════════════════════════════════════════ */
+let twLine=0,twChar=0,twTimer=null,twDone=false;
+
+function startBriefing() {
+  // Init AudioContext on user gesture
+  getAudioCtx();
+  document.getElementById('landingScreen').style.display='none';
+  document.getElementById('typewriterBox').classList.add('active');
+  typeStep();
+  speak(briefingScript.join('. '));
+  // Start timer immediately when mission begins
+  startMissionTimer();
+}
+
+function typeStep() {
+  if (twDone) return;
+  const line = briefingScript[twLine];
+  if (twChar < line.length) {
+    renderTW(twLine, twChar+1); twChar++;
+    twTimer = setTimeout(typeStep, 36);
+  } else {
+    twLine++; twChar=0;
+    if (twLine < briefingScript.length) twTimer = setTimeout(typeStep, 380);
+    else { twDone=true; setTimeout(launchCipher, 1400); }
+  }
+}
+function renderTW(li, cc) {
+  const lines = briefingScript.slice(0,li).join('\n\n')+(li>0?'\n\n':'')+briefingScript[li].slice(0,cc);
+  document.getElementById('twText').innerHTML = lines.replace(/\n/g,'<br>')+'<span class="tw-cursor"></span>';
+}
+function skipBriefing() {
+  clearTimeout(twTimer); twDone=true; synth.cancel(); setWaves(false);
+  document.getElementById('twText').innerHTML = briefingScript.join('<br><br>');
+  setTimeout(launchCipher, 300);
+}
+function launchCipher() {
+  synth.cancel(); setWaves(false);
+  document.getElementById('typewriterBox').classList.remove('active');
+  document.getElementById('typewriterBox').style.display='none';
+  document.getElementById('step1').classList.add('active');
+  buildCipher();
+}
+
+let briefingStarted = false;
+function handleStart(e) {
+  e.preventDefault();
+  if (briefingStarted) return;
+  briefingStarted = true;
+  loadVoices();
+  setTimeout(startBriefing, 100);
+}
+document.getElementById('startBriefingBtn').addEventListener('click', handleStart);
+document.getElementById('startBriefingBtn').addEventListener('touchend', handleStart);
+document.getElementById('skipBtn').addEventListener('click', (e)=>{ e.preventDefault(); skipBriefing(); });
+document.getElementById('skipBtn').addEventListener('touchend', (e)=>{ e.preventDefault(); skipBriefing(); });
+
+/* ════════════════════════════════════════
+   CIPHER
+════════════════════════════════════════ */
+const phrases = [
+  {num:"01",text:"GREEN LIGHT GO"},{num:"02",text:"BLUE SKY LIMIT"},
+  {num:"03",text:"SHADOW DOOR ENTRY"},{num:"04",text:"LOST KEY FOUND"},
+  {num:"05",text:"NIGHT WATCH CODE"},{num:"06",text:"DARK SIDE OPEN"},
+  {num:"07",text:"COLD FIRE STAND"},{num:"08",text:"RED ZONE ACTIVE"},
+  {num:"09",text:"WHITE NOISE SIGNAL"},{num:"10",text:"BLACK BLACK GAME"},
+];
+const CORRECT_IDX=9, MAX_ATTEMPTS=3;
+let attempts=0, cipherLocked=false;
+
+function buildCipher() {
+  const grid=document.getElementById('phrasesGrid');
+  grid.innerHTML='';
+  phrases.forEach((p,i)=>{
+    const el=document.createElement('div');
+    el.className='phrase';
+    el.innerHTML=`<span class="phrase-num">${p.num}</span><span class="phrase-text">${p.text}</span><span class="phrase-indicator"></span>`;
+    el.addEventListener('click', ()=>handleCipherSelect(i,el));
+    el.addEventListener('touchend', (e)=>{ e.preventDefault(); handleCipherSelect(i,el); });
+    grid.appendChild(el);
+  });
+}
+function handleCipherSelect(index,el) {
+  if (cipherLocked||missionFailed) return;
+  if (index===CORRECT_IDX) {
+    el.classList.add('correct'); cipherLocked=true;
+    setTimeout(doTransition,800);
+  } else {
+    attempts++; el.classList.add('wrong'); updateDots();
+    setTimeout(()=>{ el.classList.remove('wrong'); el.classList.add('dimmed'); },600);
+    if (attempts>=MAX_ATTEMPTS) {
+      cipherLocked=true;
+      setTimeout(()=>{
+        document.querySelectorAll('.phrase:not(.dimmed):not(.correct)').forEach(e=>e.classList.add('dimmed'));
+        document.getElementById('resultBox').classList.add('show');
+      },800);
+    }
+  }
+}
+function updateDots() {
+  for(let i=1;i<=3;i++) if(i<=attempts) document.getElementById('d'+i).classList.add('used');
+}
+function resetCipher() {
+  attempts=0; cipherLocked=false;
+  for(let i=1;i<=3;i++) document.getElementById('d'+i).classList.remove('used');
+  document.getElementById('resultBox').classList.remove('show');
+  buildCipher();
+}
+
+/* ════════════════════════════════════════
+   TRANSITION
+════════════════════════════════════════ */
+function doTransition() {
+  const ov=document.getElementById('transition');
+  const tt=document.getElementById('transText');
+  const ts2=document.getElementById('transSub2');
+  ov.classList.add('active');
+  setTimeout(()=>tt.classList.add('show'),300);
+  setTimeout(()=>{ ts2.style.opacity='1'; },1200);
+  speak("Entering the dark. Find what cannot be seen.");
+  setTimeout(()=>{
+    ov.classList.remove('active');
+    document.getElementById('step1').classList.remove('active');
+    initDarkRoom();
+    document.getElementById('step2').classList.add('active');
+  },3600);
+}
+
+/* ════════════════════════════════════════
+   DARK ROOM
+════════════════════════════════════════ */
+function initDarkRoom() {
+  const canvas  = document.getElementById('revealCanvas');
+  const ctx     = canvas.getContext('2d');
+  const torch   = document.getElementById('torch');
+  const torchIn = document.getElementById('torchInner');
+  const coordDisp=document.getElementById('coordDisplay');
+
+  let W=window.innerWidth, H=window.innerHeight;
+  canvas.width=W; canvas.height=H;
+
+  const CELL=42, RADIUS=105, PARALLAX=28;
+  let mouseX=-999, mouseY=-999;
+  let offsetX=0, offsetY=0, targetOffsetX=0, targetOffsetY=0;
+
+  const gridCvs=document.createElement('canvas');
+  gridCvs.width=W; gridCvs.height=H;
+  const gctx=gridCvs.getContext('2d');
+
+  const CODES=[
+    {label:'13!NHU',  fx:0.82,fy:0.14},
+    {label:'X7-KAPPA',fx:0.12,fy:0.18},
+    {label:'ZULU-09', fx:0.50,fy:0.75},
+    {label:'VOID-44', fx:0.08,fy:0.80},
+    {label:'HOTEL',   fx:0.68,fy:0.44},
+  ];
+
+  function drawGrid() {
+    gctx.clearRect(0,0,W,H);
+    gctx.strokeStyle='rgba(0,200,50,0.45)'; gctx.lineWidth=0.6;
+    for(let x=0;x<W+CELL;x+=CELL){gctx.beginPath();gctx.moveTo(x,0);gctx.lineTo(x,H);gctx.stroke();}
+    for(let y=0;y<H+CELL;y+=CELL){gctx.beginPath();gctx.moveTo(0,y);gctx.lineTo(W,y);gctx.stroke();}
+    gctx.strokeStyle='rgba(0,220,55,0.3)'; gctx.lineWidth=1;
+    for(let x=0;x<W+CELL*4;x+=CELL*4){gctx.beginPath();gctx.moveTo(x,0);gctx.lineTo(x,H);gctx.stroke();}
+    for(let y=0;y<H+CELL*4;y+=CELL*4){gctx.beginPath();gctx.moveTo(0,y);gctx.lineTo(W,y);gctx.stroke();}
+    gctx.fillStyle='rgba(0,255,65,0.5)'; gctx.font='9px Share Tech Mono,monospace';
+    for(let col=0;col*CELL*4<W;col++) for(let row=0;row*CELL*4<H;row++) gctx.fillText(col.toString().padStart(2,'0')+','+row.toString().padStart(2,'0'),col*CELL*4+3,row*CELL*4+11);
+    gctx.strokeStyle='rgba(0,255,65,0.3)'; gctx.lineWidth=0.8;
+    for(let x=0;x<W;x+=CELL*4) for(let y=0;y<H;y+=CELL*4){const s=6;gctx.beginPath();gctx.moveTo(x-s,y);gctx.lineTo(x+s,y);gctx.stroke();gctx.beginPath();gctx.moveTo(x,y-s);gctx.lineTo(x,y+s);gctx.stroke();}
+    gctx.setLineDash([4,8]); gctx.strokeStyle='rgba(0,255,65,0.25)'; gctx.lineWidth=1;
+    gctx.strokeRect(W*0.55,20,W*0.42,H*0.32); gctx.setLineDash([]);
+    const tx=W*0.30,ty=H*0.58,tr=30;
+    gctx.strokeStyle='rgba(0,255,65,0.35)'; gctx.lineWidth=1;
+    gctx.beginPath();gctx.arc(tx,ty,tr,0,Math.PI*2);gctx.stroke();
+    gctx.beginPath();gctx.arc(tx,ty,tr*0.3,0,Math.PI*2);gctx.stroke();
+    gctx.beginPath();gctx.moveTo(tx-tr*1.5,ty);gctx.lineTo(tx-tr*0.7,ty);gctx.stroke();
+    gctx.beginPath();gctx.moveTo(tx+tr*0.7,ty);gctx.lineTo(tx+tr*1.5,ty);gctx.stroke();
+    gctx.beginPath();gctx.moveTo(tx,ty-tr*1.5);gctx.lineTo(tx,ty-tr*0.7);gctx.stroke();
+    gctx.beginPath();gctx.moveTo(tx,ty+tr*0.7);gctx.lineTo(tx,ty+tr*1.5);gctx.stroke();
+    gctx.fillStyle='rgba(0,255,65,0.35)'; gctx.font='8px Share Tech Mono';
+    gctx.fillText('POWER-GRID-01',tx+tr+6,ty+4);
+    gctx.strokeStyle='rgba(0,200,50,0.14)'; gctx.lineWidth=1.5;
+    for(let i=0;i<5;i++){gctx.beginPath();gctx.ellipse(W*0.5,H*0.45,80+i*55,40+i*30,0.3,0,Math.PI*2);gctx.stroke();}
+    CODES.forEach(c=>{
+      const cx=c.fx*W,cy=c.fy*H;
+      gctx.save();
+      gctx.font='bold 22px Bebas Neue,monospace';
+      gctx.fillStyle='rgba(0,255,65,0.9)';
+      gctx.shadowColor='rgba(0,255,65,0.6)'; gctx.shadowBlur=16;
+      gctx.fillText(c.label,cx,cy);
+      const tw=gctx.measureText(c.label).width;
+      gctx.strokeStyle='rgba(0,255,65,0.35)'; gctx.lineWidth=0.8;
+      gctx.setLineDash([3,5]); gctx.strokeRect(cx-4,cy-18,tw+8,22); gctx.setLineDash([]);
+      gctx.font='7px Share Tech Mono,monospace';
+      gctx.fillStyle='rgba(0,200,50,0.55)'; gctx.shadowBlur=0;
+      gctx.fillText('▸ '+c.label,cx,cy+14);
+      gctx.restore();
+    });
+  }
+  drawGrid();
+
+  function render() {
+    offsetX+=(targetOffsetX-offsetX)*0.06;
+    offsetY+=(targetOffsetY-offsetY)*0.06;
+    ctx.clearRect(0,0,W,H);
+    if(mouseX<0){requestAnimationFrame(render);return;}
+    ctx.save();
+    ctx.beginPath(); ctx.arc(mouseX,mouseY,RADIUS,0,Math.PI*2); ctx.clip();
+    ctx.drawImage(gridCvs,offsetX,offsetY);
+    const g=ctx.createRadialGradient(mouseX,mouseY,0,mouseX,mouseY,RADIUS);
+    g.addColorStop(0,'rgba(0,255,65,0.04)');
+    g.addColorStop(0.5,'rgba(0,200,50,0.02)');
+    g.addColorStop(1,'transparent');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    ctx.restore();
+    const col=Math.floor((mouseX-offsetX)/(CELL*4));
+    const row=Math.floor((mouseY-offsetY)/(CELL*4));
+    coordDisp.textContent=`GRID · ${col.toString().padStart(2,'0')},${row.toString().padStart(2,'0')}`;
+    requestAnimationFrame(render);
+  }
+
+  function updateMouse(x,y) {
+    mouseX=x; mouseY=y;
+    torch.style.left=x+'px'; torch.style.top=y+'px';
+    torchIn.style.left=x+'px'; torchIn.style.top=y+'px';
+    const cx=W/2,cy=H/2;
+    targetOffsetX=((x-cx)/cx)*-PARALLAX;
+    targetOffsetY=((y-cy)/cy)*-PARALLAX;
+  }
+
+  document.getElementById('step2').addEventListener('mousemove',e=>updateMouse(e.clientX,e.clientY));
+  document.getElementById('step2').addEventListener('touchstart',e=>{
+    if (e.target.closest('#authBar')) return;
+    e.preventDefault(); updateMouse(e.touches[0].clientX,e.touches[0].clientY);
+  },{passive:false});
+  document.getElementById('step2').addEventListener('touchmove',e=>{
+    if (e.target.closest('#authBar')) return;
+    e.preventDefault(); updateMouse(e.touches[0].clientX,e.touches[0].clientY);
+  },{passive:false});
+  window.addEventListener('resize',()=>{
+    W=window.innerWidth;H=window.innerHeight;
+    canvas.width=W;canvas.height=H;
+    gridCvs.width=W;gridCvs.height=H;
+    drawGrid();
+  });
+  render();
+}
+
+/* ════════════════════════════════════════
+   AUTH
+════════════════════════════════════════ */
+function checkDarkCode() {
+  if (missionFailed) return;
+  const v=document.getElementById('authInput2').value.trim().toUpperCase();
+  const msg=document.getElementById('authMsg2');
+  if (v==='13!NHU') {
+    stopTimer();
+    playSuccess();
+    msg.className='auth-msg2 success';
+    msg.textContent='✔ CODE VERIFIED — PROCEEDING TO PHASE 07...';
+    setTimeout(()=>{
+      const url = 'https://coordinatesopa.netlify.app/';
+      try { window.top.location.href = url; } catch(e) {
+        try { window.location.href = url; } catch(e2) {
+          window.open(url, '_blank');
+        }
+      }
+    },1600);
+  } else {
+    msg.className='auth-msg2 error';
+    msg.textContent='✘ INVALID — KEEP SEARCHING';
+    document.getElementById('authInput2').value='';
+    playTick(220,0.3,0.15);
+  }
+}
+document.getElementById('submitBtn2').addEventListener('click', checkDarkCode);
+document.getElementById('submitBtn2').addEventListener('touchend', (e)=>{ e.preventDefault(); checkDarkCode(); });
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&document.getElementById('step2').classList.contains('active')) checkDarkCode();
+});
+document.getElementById('authInput2').addEventListener('keydown',e=>{
+  if(e.key==='Enter') checkDarkCode();
+});
+</script>
+</body>
+</html>
